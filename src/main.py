@@ -1,5 +1,6 @@
 import os
 import shutil
+import sys
 
 from markdown_to_html import markdown_to_html_node
 
@@ -30,7 +31,7 @@ def extract_title(markdown):
   raise ValueError("Markdown document has no h1 title")
 
 
-def generate_page(from_path, template_path, dest_path):
+def generate_page(from_path, template_path, dest_path, basepath="/"):
   print(
     f"Generating page from {from_path} to {dest_path} "
     f"using {template_path}"
@@ -46,6 +47,10 @@ def generate_page(from_path, template_path, dest_path):
   page = template.replace("{{ Title }}", title).replace(
     "{{ Content }}", content_html
   )
+  basepath_prefix = basepath.rstrip("/") + "/"
+  page = page.replace('href="/', f'href="{basepath_prefix}').replace(
+    'src="/', f'src="{basepath_prefix}'
+  )
 
   destination_directory = os.path.dirname(dest_path)
   if destination_directory:
@@ -54,7 +59,9 @@ def generate_page(from_path, template_path, dest_path):
     output_file.write(page)
 
 
-def generate_pages_recursive(dir_path_content, template_path, dest_dir_path):
+def generate_pages_recursive(
+  dir_path_content, template_path, dest_dir_path, basepath="/"
+):
   for name in os.listdir(dir_path_content):
     source_path = os.path.join(dir_path_content, name)
     if os.path.isdir(source_path):
@@ -62,16 +69,18 @@ def generate_pages_recursive(dir_path_content, template_path, dest_dir_path):
         source_path,
         template_path,
         os.path.join(dest_dir_path, name),
+        basepath,
       )
     elif os.path.isfile(source_path) and os.path.splitext(name)[1] == ".md":
       destination_name = os.path.splitext(name)[0] + ".html"
       destination_path = os.path.join(dest_dir_path, destination_name)
-      generate_page(source_path, template_path, destination_path)
+      generate_page(source_path, template_path, destination_path, basepath)
 
 
 def main():
-  copy_files("static", "public")
-  generate_pages_recursive("content", "template.html", "public")
+  basepath = sys.argv[1] if len(sys.argv) > 1 else "/"
+  copy_files("static", "docs")
+  generate_pages_recursive("content", "template.html", "docs", basepath)
 
 
 if __name__ == "__main__":

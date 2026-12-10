@@ -28,7 +28,8 @@ class TestGeneratePage(unittest.TestCase):
             destination_path = root / "nested" / "index.html"
             markdown_path.write_text("# Hello\n\nA paragraph.", encoding="utf-8")
             template_path.write_text(
-                "<title>{{ Title }}</title><main>{{ Content }}</main>",
+                '<title>{{ Title }}</title><link href="/index.css" />'
+                '<img src="/images/example.png" /><main>{{ Content }}</main>',
                 encoding="utf-8",
             )
 
@@ -40,7 +41,35 @@ class TestGeneratePage(unittest.TestCase):
 
             self.assertEqual(
                 "<title>Hello</title>"
+                '<link href="/index.css" /><img src="/images/example.png" />'
                 "<main><div><h1>Hello</h1><p>A paragraph.</p></div></main>",
+                destination_path.read_text(encoding="utf-8"),
+            )
+
+    def test_prefixes_root_relative_links_with_basepath(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            markdown_path = root / "index.md"
+            template_path = root / "template.html"
+            destination_path = root / "index.html"
+            markdown_path.write_text("# Hello", encoding="utf-8")
+            template_path.write_text(
+                '<a href="/blog">Blog</a><img src="/images/logo.png" />'
+                "{{ Content }}",
+                encoding="utf-8",
+            )
+
+            generate_page(
+                str(markdown_path),
+                str(template_path),
+                str(destination_path),
+                "/py-sgg/",
+            )
+
+            self.assertEqual(
+                '<a href="/py-sgg/blog">Blog</a>'
+                '<img src="/py-sgg/images/logo.png" />'
+                "<div><h1>Hello</h1></div>",
                 destination_path.read_text(encoding="utf-8"),
             )
 
@@ -63,24 +92,26 @@ class TestGeneratePagesRecursive(unittest.TestCase):
             )
             template_path = root / "template.html"
             template_path.write_text(
-                "<title>{{ Title }}</title>", encoding="utf-8"
+                '<title>{{ Title }}</title><link href="/index.css" />',
+                encoding="utf-8",
             )
-            destination_directory = root / "public"
+            destination_directory = root / "docs"
 
             generate_pages_recursive(
                 str(content_directory),
                 str(template_path),
                 str(destination_directory),
+                "/py-sgg/",
             )
 
             self.assertEqual(
-                "<title>Home</title>",
+                '<title>Home</title><link href="/py-sgg/index.css" />',
                 (destination_directory / "index.html").read_text(
                     encoding="utf-8"
                 ),
             )
             self.assertEqual(
-                "<title>Post</title>",
+                '<title>Post</title><link href="/py-sgg/index.css" />',
                 (
                     destination_directory / "blog" / "post" / "index.html"
                 ).read_text(encoding="utf-8"),
